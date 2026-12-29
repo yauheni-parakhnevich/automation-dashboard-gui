@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
+from pathlib import Path
+import json
 import sys
 import logging
 import requests
@@ -13,6 +15,9 @@ from PyQt5.QtGui import QColor, QPalette, QFont, QPixmap
 CONFIG = {
     'INFLUXDB_HOST': 'automation.local',
     'INFLUXDB_PORT': 8086,
+    'INFLUXDB_SSL': False,
+    'INFLUXDB_USER': None,
+    'INFLUXDB_PASSWORD': None,
     'INFLUXDB_DATABASE': 'garden',
     'DATA_REFRESH_INTERVAL_MS': 300000,
     'THEME_CHECK_INTERVAL_MS': 60000,
@@ -27,7 +32,21 @@ CONFIG = {
     },
 }
 
+# Per-device settings (database address and login), kept out of git
+LOCAL_CONFIG_FILE = Path.home() / '.config' / 'automation-dashboard.json'
+
 ZURICH_TZ = ZoneInfo("Europe/Zurich")
+
+
+def load_local_config(path=LOCAL_CONFIG_FILE):
+    """Override CONFIG with the INFLUXDB_* values of a JSON file, if there is one."""
+    try:
+        values = json.loads(Path(path).read_text())
+        CONFIG.update({k: v for k, v in values.items() if k.startswith('INFLUXDB_') and k in CONFIG})
+    except FileNotFoundError:
+        pass
+    except (OSError, ValueError, AttributeError) as e:
+        logging.error("Ignoring local config %s: %s", path, type(e).__name__)
 
 
 def format_timestamp(timestamp_iso):
@@ -416,6 +435,11 @@ class MainWindow(QMainWindow):
             self.client = InfluxDBClient(
                 host=CONFIG['INFLUXDB_HOST'],
                 port=CONFIG['INFLUXDB_PORT'],
+                username=CONFIG['INFLUXDB_USER'],
+                password=CONFIG['INFLUXDB_PASSWORD'],
+                ssl=CONFIG['INFLUXDB_SSL'],
+                verify_ssl=CONFIG['INFLUXDB_SSL'],
+                timeout=10,
             )
             self.client.switch_database(CONFIG['INFLUXDB_DATABASE'])
         except Exception as e:
@@ -580,6 +604,7 @@ class MainWindow(QMainWindow):
             self.close()
 
 if __name__ == "__main__":
+    load_local_config()
     app = QApplication(sys.argv)
 
     window = MainWindow()

@@ -1,5 +1,6 @@
 import sys
 import pytest
+import app as dashboard
 from unittest.mock import MagicMock, patch, PropertyMock
 from PyQt5.QtWidgets import QApplication
 
@@ -398,3 +399,28 @@ class TestGetWeather:
             result = window.getWeather()
 
         assert result is None
+
+
+# ---------------------------------------------------------------------------
+# Local config file
+# ---------------------------------------------------------------------------
+
+class TestLocalConfig:
+    def test_overrides_only_known_influxdb_keys(self, tmp_path):
+        path = tmp_path / "config.json"
+        path.write_text('{"INFLUXDB_HOST": "db.example", "INFLUXDB_SSL": true, "INFLUXDB_X": 1, "OPEN_METEO_URL": "x"}')
+        with patch.dict(dashboard.CONFIG):
+            dashboard.load_local_config(path)
+            assert dashboard.CONFIG["INFLUXDB_HOST"] == "db.example"
+            assert dashboard.CONFIG["INFLUXDB_SSL"] is True
+            assert "INFLUXDB_X" not in dashboard.CONFIG
+            assert dashboard.CONFIG["OPEN_METEO_URL"] != "x"
+
+    @pytest.mark.parametrize("content", [None, "not json", "[]"])
+    def test_missing_or_broken_file_keeps_defaults(self, tmp_path, content):
+        path = tmp_path / "config.json"
+        if content is not None:
+            path.write_text(content)
+        before = dict(dashboard.CONFIG)
+        dashboard.load_local_config(path)
+        assert dashboard.CONFIG == before
