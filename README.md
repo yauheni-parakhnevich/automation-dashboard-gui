@@ -29,6 +29,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Database settings per device
+
+The defaults in `app.py` point to `automation.local:8086` without a login. To use another database, create
+`~/.config/automation-dashboard.json` (mode 600, never commit it):
+
+```json
+{
+  "INFLUXDB_HOST": "influx.example.com",
+  "INFLUXDB_PORT": 443,
+  "INFLUXDB_SSL": true,
+  "INFLUXDB_USER": "reader",
+  "INFLUXDB_PASSWORD": "..."
+}
+```
+
 ## Running
 
 ```bash
